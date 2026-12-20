@@ -1,5 +1,7 @@
 import asyncio
+import html
 import os
+import re
 import sqlite3
 from datetime import datetime, timezone
 
@@ -68,6 +70,8 @@ def init_db():
             username TEXT
         )
         """)
+        con.execute("CREATE INDEX IF NOT EXISTS idx_ads_status_id ON ads(status, id DESC)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_ads_user_status ON ads(user_id, status)")
 
 
 def is_admin(user):
@@ -114,6 +118,7 @@ def sub_keyboard():
 
 
 def caption(ad, moderation=False):
+    # Escape all user-provided values and keep Telegram photo captions <= 1024 chars.
     title = html.escape(str(ad["title"]))
     description = html.escape(str(ad["description"]))
     price = html.escape(str(ad["price"]))
@@ -124,30 +129,28 @@ def caption(ad, moderation=False):
         "✅ <i>Moderatsiyadan o'tgan e'lon</i>"
     )
     header = (
-        ("🆕 <b>YANGI E'LON · MODERATSIYA</b>\\n" if moderation else "")
-        + "┏━━━━━━━━━━━━━━━━━━━━┓\\n"
-        + "      🎮 <b>MONICHA GAMING</b>\\n"
-        + "       <i>ACCOUNT MARKET</i>\\n"
-        + "┗━━━━━━━━━━━━━━━━━━━━┛\\n\\n"
-        + f"🏷 <b>{title}</b>\\n"
-        + "━━━━━━━━━━━━━━━━━━━━\\n"
+        ("🆕 <b>YANGI E'LON · MODERATSIYA</b>\n" if moderation else "")
+        + "╭━━━━━━━━━━━━━━━━━━━━╮\n"
+        + "       🎮 <b>MONICHA GAMING</b>\n"
+        + "        <i>ACCOUNT MARKET</i>\n"
+        + "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
+        + f"🏷 <b>{title}</b>\n"
+        + "━━━━━━━━━━━━━━━━━━━━\n"
+        + "📝 <b>MA'LUMOT</b>\n"
     )
     footer = (
-        "\\n\\n━━━━━━━━━━━━━━━━━━━━\\n"
-        + f"💰 <b>{price} so'm</b>\\n"
-        + "━━━━━━━━━━━━━━━━━━━━\\n"
-        + f"👤 <b>Sotuvchi:</b> {contact}\\n"
-        + f"🆔 <b>ID:</b> <code>#{ad['id']}</code>\\n\\n"
-        + f"{status_line}\\n"
+        "\n\n━━━━━━━━━━━━━━━━━━━━\n"
+        + f"💰 <b>{price} so'm</b>\n"
+        + "━━━━━━━━━━━━━━━━━━━━\n"
+        + f"👤 <b>Sotuvchi:</b> {contact}\n"
+        + f"🆔 <b>E'lon ID:</b> <code>#{ad['id']}</code>\n\n"
+        + f"{status_line}\n"
         + "✨ <b>MONICHA GAMING</b> · Ishonchli savdo"
     )
-    # Keep the complete HTML caption within Telegram's 1024-character limit.
-    description_prefix = "\\n📝 <b>MA'LUMOT</b>\\n"
-    available = max(0, 1024 - len(header) - len(description_prefix) - len(footer))
+    available = max(0, 1024 - len(header) - len(footer))
     if len(description) > available:
         description = description[:max(0, available - 1)].rstrip() + "…"
-    return header + description_prefix + description + footer
-
+    return header + description + footer
 
 def listing_keyboard(ad):
     username = ad["contact"].strip().lstrip("@")
@@ -246,14 +249,22 @@ async def photo_hint(message: Message):
 
 @dp.message(AdForm.title)
 async def save_title(message: Message, state: FSMContext):
-    await state.update_data(title=(message.text or "")[:120])
+    title = (message.text or "").strip()
+    if not title:
+        await message.answer("⚠️ Sarlavha bo'sh bo'lmasligi kerak. Qayta kiriting.")
+        return
+    await state.update_data(title=title[:120])
     await state.set_state(AdForm.description)
     await message.answer("━━━━━━━━━━━━━━━━━━\n📝 <b>3 / 5 · TAVSIF</b>\n━━━━━━━━━━━━━━━━━━\n⭐ Tarkibi, kuchli tomonlari va muhim ma'lumotlarini yozing.")
 
 
 @dp.message(AdForm.description)
 async def save_description(message: Message, state: FSMContext):
-    await state.update_data(description=(message.text or "")[:1500])
+    description = (message.text or "").strip()
+    if not description:
+        await message.answer("⚠️ Tavsif bo'sh bo'lmasligi kerak. Qayta kiriting.")
+        return
+    await state.update_data(description=description[:1500])
     await state.set_state(AdForm.price)
     await message.answer("━━━━━━━━━━━━━━━━━━\n💳 <b>4 / 5 · NARX</b>\n━━━━━━━━━━━━━━━━━━\n💰 Narxni so'mda, faqat raqam bilan kiriting.\nMasalan: <code>250000</code>")
 
@@ -272,8 +283,8 @@ async def save_price(message: Message, state: FSMContext):
 @dp.message(AdForm.contact)
 async def save_contact(message: Message, state: FSMContext):
     contact = (message.text or "").strip()
-    if not contact.startswith("@") or len(contact) < 3:
-        await message.answer("⚠️ Username <code>@</code> bilan boshlanishi kerak.\nMasalan: <code>@username</code>")
+    if not re.fullmatch(r"@[A-Za-z0-9_]{5,32}", contact):
+        await message.answer("⚠️ Telegram username noto'g'ri. Faqat harf, raqam va _ ishlating.\nMasalan: <code>@username</code>")
         return
     data = await state.get_data()
     user = message.from_user
