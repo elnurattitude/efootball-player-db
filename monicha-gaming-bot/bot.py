@@ -113,18 +113,29 @@ def sub_keyboard():
 
 def caption(ad):
     return (
-        "━━━━━━━━━━━━━━━━━━\n"
-        "🎮 <b>MONICHA GAMING</b>  <i>MARKETPLACE</i>\n"
-        "━━━━━━━━━━━━━━━━━━\n\n"
+        "╭━━━━━━━━━━━━━━━━━━╮\n"
+        "      🎮 <b>MONICHA GAMING</b>\n"
+        "       <i>PREMIUM MARKETPLACE</i>\n"
+        "╰━━━━━━━━━━━━━━━━━━╯\n\n"
         f"🏷 <b>{ad['title']}</b>\n\n"
-        f"📝 {ad['description']}\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"💳 <b>{ad['price']} so'm</b>\n"
-        f"📨 Sotuvchi: {ad['contact']}\n"
-        f"🔖 E'lon ID: <code>#{ad['id']}</code>\n\n"
-        "✅ <i>Monicha Gaming moderatsiyasidan o'tgan</i>\n"
-        "━━━━━━━━━━━━━━━━━━"
+        f"📋 {ad['description']}\n\n"
+        "┌ 💎 <b>NARX</b>\n"
+        f"└ 💰 <b>{ad['price']} so'm</b>\n\n"
+        f"👤 Sotuvchi: <b>{ad['contact']}</b>\n"
+        f"🆔 E'lon: <code>#{ad['id']}</code>\n\n"
+        "🛡 <i>Monicha Gaming moderatsiyasidan o'tgan</i>\n"
+        "✨ <b>ISHONCHLI SAVDO — MONICHA GAMING</b>"
     )
+
+
+def listing_keyboard(ad):
+    username = ad["contact"].strip().lstrip("@")
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(
+            text="📩 Sotuvchi bilan bog'lanish",
+            url=f"https://t.me/{username}"
+        )
+    ]])
 
 
 @dp.message(Command("cancel"))
@@ -155,8 +166,11 @@ async def start(message: Message, state: FSMContext):
             )
     if not await subscribed(message.from_user.id):
         await message.answer(
-            "👋 <b>MONICHA GAMING</b> ga xush kelibsiz!\n\n"
-            "Botdan foydalanish uchun ikkala kanalga obuna bo'ling:",
+            "👋 <b>MONICHA GAMING</b> ga xush kelibsiz!\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            "🔐 <b>Davom etish uchun</b> quyidagi kanallarga obuna bo'ling.\n"
+            "📣 Yangiliklar va yangi e'lonlar sizni kutmoqda!\n\n"
+            "👇 <i>Obuna bo'lgach, tekshirish tugmasini bosing.</i>",
             reply_markup=sub_keyboard()
         )
         return
@@ -165,8 +179,11 @@ async def start(message: Message, state: FSMContext):
         "🎮 <b>MONICHA GAMING</b>\n"
         "<i>eFootball account marketplace</i>\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
-        "Xush kelibsiz! Bu yerda akkauntlarni ko'rishingiz yoki o'z e'loningizni joylashingiz mumkin.\n\n"
-        "👇 <b>Kerakli bo'limni tanlang:</b>",
+        "🚀 eFootball akkauntlari uchun zamonaviy savdo maydoni.\n\n"
+        "🛍 <b>Akkauntlarni ko'ring</b>\n"
+        "📤 <b>O'z akkauntingizni joylang</b>\n"
+        "🔒 Har bir e'lon moderatsiyadan o'tadi.\n\n"
+        "👇 <b>Bo'limni tanlang:</b>",
         reply_markup=menu(message.from_user)
     )
 
@@ -198,44 +215,44 @@ async def begin_ad(message: Message, state: FSMContext):
 async def save_photo(message: Message, state: FSMContext):
     await state.update_data(photo_id=message.photo[-1].file_id)
     await state.set_state(AdForm.title)
-    await message.answer("2/5 — 🏷 <b>Sarlavha</b>\nAkkauntingiz uchun qisqa va aniq nom kiriting.")
+    await message.answer("━━━━━━━━━━━━━━━━━━\n🧩 <b>2 / 5 · SARLAVHA</b>\n━━━━━━━━━━━━━━━━━━\n🏷 Akkauntingizga jozibali va aniq nom yozing.")
 
 
 @dp.message(AdForm.photo)
 async def photo_hint(message: Message):
-    await message.answer("Iltimos, rasmni foto sifatida yuboring.")
+    await message.answer("📸 Iltimos, akkaunt rasmini foto sifatida yuboring.\n💡 Maxfiy ma'lumotlarni berkitishni unutmang.")
 
 
 @dp.message(AdForm.title)
 async def save_title(message: Message, state: FSMContext):
     await state.update_data(title=(message.text or "")[:120])
     await state.set_state(AdForm.description)
-    await message.answer("3/5 — 📝 <b>Tavsif</b>\nTarkib, kuchli tomonlar va muhim ma'lumotlarni yozing.")
+    await message.answer("━━━━━━━━━━━━━━━━━━\n📝 <b>3 / 5 · TAVSIF</b>\n━━━━━━━━━━━━━━━━━━\n⭐ Tarkibi, kuchli tomonlari va muhim ma'lumotlarini yozing.")
 
 
 @dp.message(AdForm.description)
 async def save_description(message: Message, state: FSMContext):
     await state.update_data(description=(message.text or "")[:1500])
     await state.set_state(AdForm.price)
-    await message.answer("4/5 — 💳 <b>Narx</b>\nNarxni faqat raqam bilan kiriting. Masalan: 250000")
+    await message.answer("━━━━━━━━━━━━━━━━━━\n💳 <b>4 / 5 · NARX</b>\n━━━━━━━━━━━━━━━━━━\n💰 Narxni so'mda, faqat raqam bilan kiriting.\nMasalan: <code>250000</code>")
 
 
 @dp.message(AdForm.price)
 async def save_price(message: Message, state: FSMContext):
     raw_price = (message.text or "").replace(" ", "").replace(",", "")
     if not raw_price.isdigit() or int(raw_price) <= 0:
-        await message.answer("⚠️ Narx faqat musbat raqamlardan iborat bo'lishi kerak. Masalan: 250000")
+        await message.answer("⚠️ <b>Noto'g'ri narx!</b>\nFaqat musbat raqam kiriting. Masalan: <code>250000</code>")
         return
     await state.update_data(price=f"{int(raw_price):,}".replace(",", " "))
     await state.set_state(AdForm.contact)
-    await message.answer("5/5 — 📩 <b>Aloqa</b>\nXaridor bog'lanishi uchun Telegram username kiriting. Masalan: @username")
+    await message.answer("━━━━━━━━━━━━━━━━━━\n📩 <b>5 / 5 · ALOQA</b>\n━━━━━━━━━━━━━━━━━━\n👤 Xaridor siz bilan bog'lanishi uchun username kiriting.\nMasalan: <code>@username</code>")
 
 
 @dp.message(AdForm.contact)
 async def save_contact(message: Message, state: FSMContext):
     contact = (message.text or "").strip()
     if not contact.startswith("@") or len(contact) < 3:
-        await message.answer("Username @ bilan boshlanishi kerak. Masalan: @username")
+        await message.answer("⚠️ Username <code>@</code> bilan boshlanishi kerak.\nMasalan: <code>@username</code>")
         return
     data = await state.get_data()
     user = message.from_user
@@ -250,7 +267,7 @@ async def save_contact(message: Message, state: FSMContext):
         admins = con.execute("SELECT user_id FROM admin_users").fetchall()
     await state.clear()
     await message.answer(
-        f"✅ E'loningiz #{ad_id} qabul qilindi. Admin tekshiruvidan so'ng @monicha_shop kanaliga chiqadi.",
+        f"🎉 <b>E'loningiz qabul qilindi!</b>\n\n🆔 Raqam: <code>#{ad_id}</code>\n🕵️ Holat: <b>Moderatsiya kutilmoqda</b>\n📣 Tasdiqlansa, @monicha_shop kanalida e'lon qilinadi.\n\n💎 Monicha Gaming'ni tanlaganingiz uchun rahmat!",
         reply_markup=menu(user)
     )
     with connect() as con:
@@ -286,7 +303,7 @@ async def approve(call: CallbackQuery):
     failed = []
     for channel in PUBLISH_CHANNELS:
         try:
-            await bot.send_photo(channel, ad["photo_id"], caption=caption(ad))
+            await bot.send_photo(channel, ad["photo_id"], caption=caption(ad), reply_markup=listing_keyboard(ad))
             sent.append(channel)
         except Exception:
             failed.append(channel)
@@ -329,13 +346,13 @@ async def show_ads(message: Message):
         await message.answer("Hozircha e'lonlar mavjud emas.")
         return
     for ad in ads:
-        await message.answer_photo(ad["photo_id"], caption=caption(ad))
+        await message.answer_photo(ad["photo_id"], caption=caption(ad), reply_markup=listing_keyboard(ad))
 
 
 @dp.message(F.text == "📚 Qoidalar")
 async def rules(message: Message):
     await message.answer(
-        "━━━━━━━━━━━━━━━━━━\n📚 <b>MONICHA GAMING QOIDALARI</b>\n━━━━━━━━━━━━━━━━━━\n\n"
+        "╭━━━━━━━━━━━━━━━━━━╮\n   📚 <b>MONICHA GAMING</b>\n      <i>COMMUNITY RULES</i>\n╰━━━━━━━━━━━━━━━━━━╯\n\n"
         "① Faqat o'zingizga tegishli akkauntni joylang.\n"
         "② Rasm, tavsif va narx haqiqiy bo'lishi shart.\n"
         "③ Login, parol yoki maxfiy ma'lumotlarni e'lon rasmiga qo'ymang.\n"
@@ -358,13 +375,13 @@ async def profile(message: Message):
     username = f"@{message.from_user.username}" if message.from_user.username else "O'rnatilmagan"
     await message.answer(
         "━━━━━━━━━━━━━━━━━━\n👤 <b>SHAXSIY KABINET</b>\n━━━━━━━━━━━━━━━━━━\n\n"
-        f"🪪 ID: <code>{message.from_user.id}</code>\n"
+        f"🪪 Telegram ID: <code>{message.from_user.id}</code>\n"
         f"🔗 Username: {username}\n\n"
         f"📦 Jami e'lonlar: <b>{count}</b>\n"
         f"🟢 Joylangan: {published}\n"
         f"🟡 Ko'rib chiqilmoqda: {pending}\n"
         f"🔴 Rad etilgan: {rejected}\n\n"
-        "⚡ <b>MONICHA GAMING</b>"
+        "💎 <b>MONICHA GAMING · PREMIUM MEMBER</b>"
     )
 
 
@@ -378,7 +395,7 @@ async def admin_panel(message: Message):
         pending = con.execute("SELECT COUNT(*) FROM ads WHERE status='pending'").fetchone()[0]
         total = con.execute("SELECT COUNT(*) FROM ads").fetchone()[0]
     await message.answer(
-        f"━━━━━━━━━━━━━━━━━━\n⚙️ <b>ADMIN DASHBOARD</b>\n━━━━━━━━━━━━━━━━━━\n\n"
+        f"╭━━━━━━━━━━━━━━━━━━╮\n   ⚙️ <b>ADMIN CONTROL</b>\n╰━━━━━━━━━━━━━━━━━━╯\n\n"
         f"🟡 Moderatsiya kutilmoqda: <b>{pending}</b>\n"
         f"📦 Jami e'lonlar: <b>{total}</b>\n\n"
         "Yangi e'lonlar ushbu akkauntga avtomatik yuboriladi.\n"
