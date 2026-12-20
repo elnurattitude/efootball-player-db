@@ -75,12 +75,17 @@ def is_admin(user):
 
 def menu(user):
     rows = [
-        [KeyboardButton(text="🛍 Akkauntlar"), KeyboardButton(text="➕ E'lon berish")],
-        [KeyboardButton(text="📌 Qoidalar"), KeyboardButton(text="👤 Profil")],
+        [KeyboardButton(text="🎮 Marketplace"), KeyboardButton(text="📤 E'lon joylash")],
+        [KeyboardButton(text="📚 Qoidalar"), KeyboardButton(text="👤 Kabinet")],
     ]
     if is_admin(user):
-        rows.append([KeyboardButton(text="🛠 Admin panel")])
-    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+        rows.append([KeyboardButton(text="⚙️ Admin panel")])
+    return ReplyKeyboardMarkup(
+        keyboard=rows,
+        resize_keyboard=True,
+        is_persistent=True,
+        input_field_placeholder="Monicha Gaming — bo'limni tanlang"
+    )
 
 
 async def subscribed(user_id: int) -> bool:
@@ -108,12 +113,17 @@ def sub_keyboard():
 
 def caption(ad):
     return (
-        f"🎮 <b>{ad['title']}</b>\n\n"
-        f"{ad['description']}\n\n"
-        f"💰 Narx: <b>{ad['price']} so'm</b>\n"
-        f"📩 Aloqa: {ad['contact']}\n"
-        f"🆔 E'lon: #{ad['id']}\n\n"
-        f"⚡ <b>MONICHA GAMING</b>"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "🎮 <b>MONICHA GAMING</b>  <i>MARKETPLACE</i>\n"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        f"🏷 <b>{ad['title']}</b>\n\n"
+        f"📝 {ad['description']}\n\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"💳 <b>{ad['price']} so'm</b>\n"
+        f"📨 Sotuvchi: {ad['contact']}\n"
+        f"🔖 E'lon ID: <code>#{ad['id']}</code>\n\n"
+        "✅ <i>Monicha Gaming moderatsiyasidan o'tgan</i>\n"
+        "━━━━━━━━━━━━━━━━━━"
     )
 
 
@@ -142,9 +152,12 @@ async def start(message: Message, state: FSMContext):
         )
         return
     await message.answer(
+        "━━━━━━━━━━━━━━━━━━\n"
         "🎮 <b>MONICHA GAMING</b>\n"
-        "eFootball akkauntlari uchun premium marketplace.\n\n"
-        "Kerakli bo'limni tanlang:",
+        "<i>eFootball account marketplace</i>\n"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        "Xush kelibsiz! Bu yerda akkauntlarni ko'rishingiz yoki o'z e'loningizni joylashingiz mumkin.\n\n"
+        "👇 <b>Kerakli bo'limni tanlang:</b>",
         reply_markup=menu(message.from_user)
     )
 
@@ -158,20 +171,25 @@ async def check_sub(call: CallbackQuery):
         await call.answer("Ikkala kanalga ham obuna bo'ling.", show_alert=True)
 
 
-@dp.message(F.text == "➕ E'lon berish")
+@dp.message(F.text == "📤 E'lon joylash")
 async def begin_ad(message: Message, state: FSMContext):
     if not await subscribed(message.from_user.id):
         await message.answer("Avval majburiy kanallarga obuna bo'ling.", reply_markup=sub_keyboard())
         return
     await state.set_state(AdForm.photo)
-    await message.answer("📸 Akkaunt rasmini yuboring. Maxfiy ma'lumotlarni berkitib qo'ying.")
+    await message.answer(
+        "━━━━━━━━━━━━━━━━━━\n📤 <b>YANGI E'LON</b>\n━━━━━━━━━━━━━━━━━━\n\n"
+        "1/5 — <b>Akkaunt rasmi</b>\n"
+        "Akkaunt skrinshotini yuboring. Login, parol va boshqa maxfiy ma'lumotlarni rasmda ko'rsatmang.\n\n"
+        "Bekor qilish: /cancel"
+    )
 
 
 @dp.message(AdForm.photo, F.photo)
 async def save_photo(message: Message, state: FSMContext):
     await state.update_data(photo_id=message.photo[-1].file_id)
     await state.set_state(AdForm.title)
-    await message.answer("📝 E'lon sarlavhasini yozing.")
+    await message.answer("2/5 — 🏷 <b>Sarlavha</b>\nAkkauntingiz uchun qisqa va aniq nom kiriting.")
 
 
 @dp.message(AdForm.photo)
@@ -183,21 +201,21 @@ async def photo_hint(message: Message):
 async def save_title(message: Message, state: FSMContext):
     await state.update_data(title=(message.text or "")[:120])
     await state.set_state(AdForm.description)
-    await message.answer("📋 Akkaunt haqida batafsil ma'lumot yozing.")
+    await message.answer("3/5 — 📝 <b>Tavsif</b>\nTarkib, kuchli tomonlar va muhim ma'lumotlarni yozing.")
 
 
 @dp.message(AdForm.description)
 async def save_description(message: Message, state: FSMContext):
     await state.update_data(description=(message.text or "")[:1500])
     await state.set_state(AdForm.price)
-    await message.answer("💰 Narxini so'mda kiriting. Masalan: 250 000")
+    await message.answer("4/5 — 💳 <b>Narx</b>\nNarxni faqat raqam bilan kiriting. Masalan: 250000")
 
 
 @dp.message(AdForm.price)
 async def save_price(message: Message, state: FSMContext):
     await state.update_data(price=(message.text or "")[:40])
     await state.set_state(AdForm.contact)
-    await message.answer("☎️ Aloqa uchun Telegram username yozing. Masalan: @username")
+    await message.answer("5/5 — 📩 <b>Aloqa</b>\nXaridor bog'lanishi uchun Telegram username kiriting. Masalan: @username")
 
 
 @dp.message(AdForm.contact)
@@ -287,7 +305,7 @@ async def reject(call: CallbackQuery):
     await call.answer("E'lon rad etildi.")
 
 
-@dp.message(F.text == "🛍 Akkauntlar")
+@dp.message(F.text == "🎮 Marketplace")
 async def show_ads(message: Message):
     if not await subscribed(message.from_user.id):
         await message.answer("Avval majburiy kanallarga obuna bo'ling.", reply_markup=sub_keyboard())
@@ -301,27 +319,44 @@ async def show_ads(message: Message):
         await message.answer_photo(ad["photo_id"], caption=caption(ad))
 
 
-@dp.message(F.text == "📌 Qoidalar")
+@dp.message(F.text == "📚 Qoidalar")
 async def rules(message: Message):
     await message.answer(
-        "📌 <b>MONICHA GAMING QOIDALARI</b>\n\n"
-        "1. Faqat o'zingizga tegishli akkauntni e'lon qiling.\n"
-        "2. Narx va ma'lumotlarni aniq kiriting.\n"
-        "3. Soxta rasm va firibgarlik taqiqlanadi.\n"
-        "4. Har bir e'lon admin tekshiruvidan o'tadi.\n"
-        "5. Hozircha e'lon berish bepul."
+        "━━━━━━━━━━━━━━━━━━\n📚 <b>MONICHA GAMING QOIDALARI</b>\n━━━━━━━━━━━━━━━━━━\n\n"
+        "① Faqat o'zingizga tegishli akkauntni joylang.\n"
+        "② Rasm, tavsif va narx haqiqiy bo'lishi shart.\n"
+        "③ Login, parol yoki maxfiy ma'lumotlarni e'lon rasmiga qo'ymang.\n"
+        "④ Firibgarlik, soxta ma'lumot va spam taqiqlanadi.\n"
+        "⑤ Har bir e'lon admin tomonidan tekshiriladi.\n"
+        "⑥ Hozircha e'lon joylash mutlaqo bepul.\n\n"
+        "⚠️ Xarid qilishdan oldin sotuvchi ma'lumotlarini mustaqil tekshiring.\n"
+        "━━━━━━━━━━━━━━━━━━"
     )
 
 
-@dp.message(F.text == "👤 Profil")
+@dp.message(F.text == "👤 Kabinet")
 async def profile(message: Message):
     with connect() as con:
         count = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=?", (message.from_user.id,)).fetchone()[0]
-    await message.answer(f"👤 ID: <code>{message.from_user.id}</code>\n📢 Yuborgan e'lonlaringiz: {count}")
+    with connect() as con:
+        published = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=? AND status='published'", (message.from_user.id,)).fetchone()[0]
+        pending = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=? AND status='pending'", (message.from_user.id,)).fetchone()[0]
+        rejected = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=? AND status='rejected'", (message.from_user.id,)).fetchone()[0]
+    username = f"@{message.from_user.username}" if message.from_user.username else "O'rnatilmagan"
+    await message.answer(
+        "━━━━━━━━━━━━━━━━━━\n👤 <b>SHAXSIY KABINET</b>\n━━━━━━━━━━━━━━━━━━\n\n"
+        f"🪪 ID: <code>{message.from_user.id}</code>\n"
+        f"🔗 Username: {username}\n\n"
+        f"📦 Jami e'lonlar: <b>{count}</b>\n"
+        f"🟢 Joylangan: {published}\n"
+        f"🟡 Ko'rib chiqilmoqda: {pending}\n"
+        f"🔴 Rad etilgan: {rejected}\n\n"
+        "⚡ <b>MONICHA GAMING</b>"
+    )
 
 
 @dp.message(Command("admin"))
-@dp.message(F.text == "🛠 Admin panel")
+@dp.message(F.text == "⚙️ Admin panel")
 async def admin_panel(message: Message):
     if not is_admin(message.from_user):
         await message.answer("Admin huquqi mavjud emas.")
@@ -330,8 +365,11 @@ async def admin_panel(message: Message):
         pending = con.execute("SELECT COUNT(*) FROM ads WHERE status='pending'").fetchone()[0]
         total = con.execute("SELECT COUNT(*) FROM ads").fetchone()[0]
     await message.answer(
-        f"🛠 <b>ADMIN PANEL</b>\n\n⏳ Kutilayotgan: {pending}\n📦 Jami e'lonlar: {total}\n"
-        "Yangi e'lonlar moderatsiya uchun shu akkauntga yuboriladi."
+        f"━━━━━━━━━━━━━━━━━━\n⚙️ <b>ADMIN DASHBOARD</b>\n━━━━━━━━━━━━━━━━━━\n\n"
+        f"🟡 Moderatsiya kutilmoqda: <b>{pending}</b>\n"
+        f"📦 Jami e'lonlar: <b>{total}</b>\n\n"
+        "Yangi e'lonlar ushbu akkauntga avtomatik yuboriladi.\n"
+        "━━━━━━━━━━━━━━━━━━"
     )
 
 
