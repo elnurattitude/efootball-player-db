@@ -358,7 +358,7 @@ async def save_price(message: Message, state: FSMContext):
 async def save_contact(message: Message, state: FSMContext):
     contact = (message.text or "").strip()
     if not re.fullmatch(r"@[A-Za-z0-9_]{5,32}", contact):
-        await message.answer("⚠️ Telegram username noto'g'ri. Faqat harf, raqam va _ ishlating.\nMasalan: <code>@username</code>")
+        await message.answer("⚠️ Telegram username noto'g'ri. Masalan: <code>@username</code>")
         return
     data = await state.get_data()
     user = message.from_user
@@ -370,75 +370,30 @@ async def save_contact(message: Message, state: FSMContext):
              data["description"], data["price"], contact, datetime.now(timezone.utc).isoformat())
         )
         ad_id = cur.lastrowid
-        admins = con.execute("SELECT user_id FROM admin_users").fetchall()
+        ad = con.execute("SELECT * FROM ads WHERE id=?", (ad_id,)).fetchone()
     await state.clear()
-    await message.answer(
-        f"🎉 <b>E'loningiz qabul qilindi!</b>\n\n🆔 Raqam: <code>#{ad_id}</code>\n🕵️ Holat: <b>Moderatsiya kutilmoqda</b>\n📣 Tasdiqlansa, @monicha_shop kanalida e'lon qilinadi.\n\n💎 Monicha Gaming'ni tanlaganingiz uchun rahmat!",
-        reply_markup=menu(user)
-    )
-    with connect() as con:
-        ad = con.execute("SELECT * FROM ads WHERE id=?", (ad_id,)).fetchone()
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"approve:{ad_id}"),
-        InlineKeyboardButton(text="❌ Rad etish", callback_data=f"reject:{ad_id}")
-    ]])
-    review_caption = caption(ad, moderation=True)
-    sent_to = set()
-    for admin_id in ADMIN_IDS | {row["user_id"] for row in admins}:
-        try:
-            await bot.send_photo(admin_id, ad["photo_id"], caption=review_caption, reply_markup=kb)
-            sent_to.add(admin_id)
-        except Exception:
-            pass
-    if not sent_to:
-        await message.answer("⚠️ Admin xabarnomasi yuborilmadi. Admin botni /start qilishi va ADMIN_IDS sozlanishi kerak.")
-
-
-@dp.callback_query(F.data.startswith("approve:"))
-async def approve(call: CallbackQuery):
-    if not is_admin(call.from_user):
-        await call.answer("Admin huquqi kerak.", show_alert=True)
-        return
-    ad_id = int(call.data.split(":")[1])
-    with connect() as con:
-        ad = con.execute("SELECT * FROM ads WHERE id=?", (ad_id,)).fetchone()
-        if not ad or ad["status"] != "pending":
-            await call.answer("E'lon topilmadi yoki avval ko'rib chiqilgan.", show_alert=True)
-            return
-    sent = []
-    failed = []
+    published = []
     for channel in PUBLISH_CHANNELS:
         try:
             await bot.send_photo(channel, ad["photo_id"], caption=caption(ad), reply_markup=listing_keyboard(ad))
-            sent.append(channel)
+            published.append(channel)
         except Exception:
-            failed.append(channel)
-    if sent:
+            pass
+    if published:
         with connect() as con:
             con.execute("UPDATE ads SET status='published' WHERE id=?", (ad_id,))
-        await bot.send_message(ad["user_id"], f"🎉 E'loningiz #{ad_id} tasdiqlandi va {', '.join(sent)} kanaliga joylandi.")
-        await call.message.edit_caption((call.message.caption or "") + "\n\n✅ TASDIQLANDI: " + ", ".join(sent))
+        await message.answer(
+            f"🎉 <b>E'loningiz kanalga joylandi!</b>\n\n🆔 E'lon: <code>#{ad_id}</code>\n📣 Kanal: {html.escape(', '.join(published))}\n\n💎 Monicha Gaming'ni tanlaganingiz uchun rahmat!",
+            reply_markup=menu(user)
+        )
     else:
-        await call.message.edit_caption((call.message.caption or "") + "\n\n⚠️ Kanalga joylanmadi. Bot admin huquqini tekshiring.")
-        await bot.send_message(ad["user_id"], f"E'loningiz #{ad_id} tasdiqlandi, ammo kanalga joylashda xatolik yuz berdi.")
-    await call.answer("Moderatsiya yakunlandi.")
-
-
-@dp.callback_query(F.data.startswith("reject:"))
-async def reject(call: CallbackQuery):
-    if not is_admin(call.from_user):
-        await call.answer("Admin huquqi kerak.", show_alert=True)
-        return
-    ad_id = int(call.data.split(":")[1])
-    with connect() as con:
-        ad = con.execute("SELECT * FROM ads WHERE id=?", (ad_id,)).fetchone()
-        if not ad or ad["status"] != "pending":
-            await call.answer("E'lon topilmadi yoki avval ko'rib chiqilgan.", show_alert=True)
-            return
-        con.execute("UPDATE ads SET status='rejected' WHERE id=?", (ad_id,))
-    await call.message.edit_caption((call.message.caption or "") + "\n\n❌ RAD ETILDI")
-    await bot.send_message(ad["user_id"], f"❌ E'loningiz #{ad_id} rad etildi.")
-    await call.answer("E'lon rad etildi.")
+        with connect() as con:
+            con.execute("UPDATE ads SET status='failed' WHERE id=?", (ad_id,))
+        await message.answer(
+            "⚠️ E'lonni kanalga joylashda xatolik yuz berdi. Botning kanalga post joylash huquqini tekshirib, qayta urinib ko'ring.\n"
+            f"🆔 So'rov raqami: <code>#{ad_id}</code>",
+            reply_markup=menu(user)
+        )
 
 
 @dp.message(F.text == "🎮 Marketplace")
@@ -526,71 +481,36 @@ async def buy_save_contact(message: Message, state: FSMContext):
              data["buy_description"], data["buy_budget"], contact, datetime.now(timezone.utc).isoformat())
         )
         request_id = cur.lastrowid
-        admins = con.execute("SELECT user_id FROM admin_users").fetchall()
+        item = con.execute("SELECT * FROM buy_requests WHERE id=?", (request_id,)).fetchone()
     await state.clear()
-    await message.answer(f"✅ <b>Akkaunt qidiruv so'rovingiz qabul qilindi!</b>\n🆔 <code>#{request_id}</code>\n🛡 Admin tekshiruvidan so'ng kanalga joylanadi.", reply_markup=menu(user))
-    with connect() as con:
-        item = con.execute("SELECT * FROM buy_requests WHERE id=?", (request_id,)).fetchone()
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"buyapprove:{request_id}"),
-        InlineKeyboardButton(text="❌ Rad etish", callback_data=f"buyreject:{request_id}")
-    ]])
-    sent = set()
-    for admin_id in ADMIN_IDS | {row["user_id"] for row in admins}:
-        try:
-            await bot.send_photo(admin_id, item["photo_id"], caption=buy_caption(item, moderation=True), reply_markup=kb)
-            sent.add(admin_id)
-        except Exception:
-            pass
-    if not sent:
-        await message.answer("⚠️ Admin xabarnomasi yuborilmadi. Admin botni /start qilganini tekshiring.")
-
-
-@dp.callback_query(F.data.startswith("buyapprove:"))
-async def buy_approve(call: CallbackQuery):
-    if not is_admin(call.from_user):
-        await call.answer("Admin huquqi kerak.", show_alert=True)
-        return
-    request_id = int(call.data.split(":")[1])
-    with connect() as con:
-        item = con.execute("SELECT * FROM buy_requests WHERE id=?", (request_id,)).fetchone()
-        if not item or item["status"] != "pending":
-            await call.answer("So'rov topilmadi yoki avval ko'rib chiqilgan.", show_alert=True)
-            return
-    sent = []
+    published = []
     for channel in PUBLISH_CHANNELS:
         try:
-            await bot.send_photo(channel, item["photo_id"], caption=buy_caption(item), reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="📩 Xaridor bilan bog'lanish", url=f"https://t.me/{item['contact'].lstrip('@')}")
-            ]]))
-            sent.append(channel)
+            await bot.send_photo(
+                channel, item["photo_id"], caption=buy_caption(item),
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="📩 Xaridor bilan bog'lanish",
+                                         url=f"https://t.me/{item['contact'].lstrip('@')}")
+                ]])
+            )
+            published.append(channel)
         except Exception:
             pass
-    if not sent:
-        await call.answer("Kanalga joylash amalga oshmadi. Bot huquqlarini tekshiring.", show_alert=True)
-        return
-    with connect() as con:
-        con.execute("UPDATE buy_requests SET status='published' WHERE id=?", (request_id,))
-    await bot.send_message(item["user_id"], f"🎉 Akkaunt qidiruv so'rovingiz #{request_id} kanalga joylandi.")
-    await call.message.edit_caption((call.message.caption or "") + "\n\n✅ TASDIQLANDI")
-    await call.answer("So'rov tasdiqlandi.")
-
-
-@dp.callback_query(F.data.startswith("buyreject:"))
-async def buy_reject(call: CallbackQuery):
-    if not is_admin(call.from_user):
-        await call.answer("Admin huquqi kerak.", show_alert=True)
-        return
-    request_id = int(call.data.split(":")[1])
-    with connect() as con:
-        item = con.execute("SELECT * FROM buy_requests WHERE id=?", (request_id,)).fetchone()
-        if not item or item["status"] != "pending":
-            await call.answer("So'rov topilmadi yoki avval ko'rib chiqilgan.", show_alert=True)
-            return
-        con.execute("UPDATE buy_requests SET status='rejected' WHERE id=?", (request_id,))
-    await call.message.edit_caption((call.message.caption or "") + "\n\n❌ RAD ETILDI")
-    await bot.send_message(item["user_id"], f"❌ Akkaunt qidiruv so'rovingiz #{request_id} rad etildi.")
-    await call.answer("So'rov rad etildi.")
+    if published:
+        with connect() as con:
+            con.execute("UPDATE buy_requests SET status='published' WHERE id=?", (request_id,))
+        await message.answer(
+            f"🎉 <b>Akkaunt qidiruv e'loningiz joylandi!</b>\n🆔 <code>#{request_id}</code>\n📣 Kanal: {html.escape(', '.join(published))}",
+            reply_markup=menu(user)
+        )
+    else:
+        with connect() as con:
+            con.execute("UPDATE buy_requests SET status='failed' WHERE id=?", (request_id,))
+        await message.answer(
+            "⚠️ So'rovni kanalga joylashda xatolik yuz berdi. Botning kanalga post joylash huquqini tekshiring.\n"
+            f"🆔 <code>#{request_id}</code>",
+            reply_markup=menu(user)
+        )
 
 
 @dp.message(F.text == "📚 Qoidalar")
@@ -601,7 +521,7 @@ async def rules(message: Message):
         "② Rasm, tavsif va narx haqiqiy bo'lishi shart.\n"
         "③ Login, parol yoki maxfiy ma'lumotlarni e'lon rasmiga qo'ymang.\n"
         "④ Firibgarlik, soxta ma'lumot va spam taqiqlanadi.\n"
-        "⑤ Har bir e'lon admin tomonidan tekshiriladi.\n"
+        "⑤ E'lonlar kanalga avtomatik joylanadi.\n"
         "⑥ Hozircha e'lon joylash mutlaqo bepul.\n\n"
         "⚠️ Xarid qilishdan oldin sotuvchi ma'lumotlarini mustaqil tekshiring.\n"
         "━━━━━━━━━━━━━━━━━━"
@@ -678,7 +598,7 @@ async def main():
         BotCommand(command="cancel", description="Joriy amalni bekor qilish"),
         BotCommand(command="myid", description="Telegram ID ni ko'rish"),
         BotCommand(command="admin", description="Admin panel"),
-        BotCommand(command="pending", description="Kutilayotgan e'lonlarni moderatsiya qilish"),
+
     ])
     print("MONICHA GAMING bot started")
     await dp.start_polling(bot)
