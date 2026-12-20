@@ -9,7 +9,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton,
-    ReplyKeyboardMarkup, KeyboardButton
+    ReplyKeyboardMarkup, KeyboardButton, BotCommand
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dotenv import load_dotenv
@@ -127,6 +127,15 @@ def caption(ad):
     )
 
 
+@dp.message(Command("cancel"))
+async def cancel(message: Message, state: FSMContext):
+    if await state.get_state():
+        await state.clear()
+        await message.answer("✖️ E'lon joylash bekor qilindi.", reply_markup=menu(message.from_user))
+    else:
+        await message.answer("Hozir faol jarayon yo'q.", reply_markup=menu(message.from_user))
+
+
 @dp.message(Command("myid"))
 async def my_id(message: Message):
     await message.answer(
@@ -213,7 +222,11 @@ async def save_description(message: Message, state: FSMContext):
 
 @dp.message(AdForm.price)
 async def save_price(message: Message, state: FSMContext):
-    await state.update_data(price=(message.text or "")[:40])
+    raw_price = (message.text or "").replace(" ", "").replace(",", "")
+    if not raw_price.isdigit() or int(raw_price) <= 0:
+        await message.answer("⚠️ Narx faqat musbat raqamlardan iborat bo'lishi kerak. Masalan: 250000")
+        return
+    await state.update_data(price=f"{int(raw_price):,}".replace(",", " "))
     await state.set_state(AdForm.contact)
     await message.answer("5/5 — 📩 <b>Aloqa</b>\nXaridor bog'lanishi uchun Telegram username kiriting. Masalan: @username")
 
@@ -375,6 +388,12 @@ async def admin_panel(message: Message):
 
 async def main():
     init_db()
+    await bot.set_my_commands([
+        BotCommand(command="start", description="Asosiy menyu"),
+        BotCommand(command="cancel", description="Joriy amalni bekor qilish"),
+        BotCommand(command="myid", description="Telegram ID ni ko'rish"),
+        BotCommand(command="admin", description="Admin panel"),
+    ])
     print("MONICHA GAMING bot started")
     await dp.start_polling(bot)
 
