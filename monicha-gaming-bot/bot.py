@@ -118,39 +118,41 @@ def sub_keyboard():
 
 
 def caption(ad, moderation=False):
-    # Escape all user-provided values and keep Telegram photo captions <= 1024 chars.
+    # Telegram photo caption limit: 1024 characters. Escape user content for HTML.
     title = html.escape(str(ad["title"]))
     description = html.escape(str(ad["description"]))
     price = html.escape(str(ad["price"]))
     contact = html.escape(str(ad["contact"]))
-    status_line = (
-        "🛡 <b>ADMIN TEKSHIRUVI</b> · Yangi e'lon"
+    moderation_line = (
+        "\\n🛡 <b>ADMIN TEKSHIRUVI</b> · Yangi e'lon"
         if moderation else
-        "✅ <i>Moderatsiyadan o'tgan e'lon</i>"
+        "\\n✅ <i>Admin tasdig'idan o'tgan</i>"
     )
     header = (
-        ("🆕 <b>YANGI E'LON · MODERATSIYA</b>\n" if moderation else "")
-        + "╭━━━━━━━━━━━━━━━━━━━━╮\n"
-        + "       🎮 <b>MONICHA GAMING</b>\n"
-        + "        <i>ACCOUNT MARKET</i>\n"
-        + "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
-        + f"🏷 <b>{title}</b>\n"
-        + "━━━━━━━━━━━━━━━━━━━━\n"
-        + "📝 <b>MA'LUMOT</b>\n"
+        ("🆕 <b>MODERATSIYA UCHUN</b>\\n\\n" if moderation else "")
+        + "⚡ <b>🎮 AKKAUNT SOTILADI</b>\\n"
+        + "━━━━━━━━━━━━━━━━━━━━\\n"
+        + f"🏷 <b>{title}</b>\\n\\n"
+        + f"💸 <b>Narx:</b> {price} so'm\\n"
+        + f"📩 <b>Murojaat:</b> {contact}\\n\\n"
+        + "📝 <b>Qo'shilgan ma'lumot:</b>\\n"
     )
-    footer = (
-        "\n\n━━━━━━━━━━━━━━━━━━━━\n"
-        + f"💰 <b>{price} so'm</b>\n"
-        + "━━━━━━━━━━━━━━━━━━━━\n"
-        + f"👤 <b>Sotuvchi:</b> {contact}\n"
-        + f"🆔 <b>E'lon ID:</b> <code>#{ad['id']}</code>\n\n"
-        + f"{status_line}\n"
-        + "✨ <b>MONICHA GAMING</b> · Ishonchli savdo"
+    services = (
+        "\\n\\n━━━━━━━━━━━━━━━━━━━━\\n"
+        + "🛡 <b>OLDI-SOTDI GARANT ADMIN</b>\\n"
+        + "👤 @wxetg\\n\\n"
+        + "🪙 <b>ARZON DONAT XIZMATI</b>\\n"
+        + "👤 @wxetg\\n\\n"
+        + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\\n"
+        + "👤 @wxetg\\n"
+        + "━━━━━━━━━━━━━━━━━━━━"
+        + moderation_line
+        + "\\n✨ <b>MONICHA GAMING</b>"
     )
-    available = max(0, 1024 - len(header) - len(footer))
+    available = max(0, 1024 - len(header) - len(services))
     if len(description) > available:
         description = description[:max(0, available - 1)].rstrip() + "…"
-    return header + description + footer
+    return header + description + services
 
 def listing_keyboard(ad):
     username = ad["contact"].strip().lstrip("@")
