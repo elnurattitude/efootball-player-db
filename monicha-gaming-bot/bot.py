@@ -264,7 +264,7 @@ async def start(message: Message, state: FSMContext):
         "🚀 eFootball akkauntlari uchun zamonaviy savdo maydoni.\n\n"
         "🛍 <b>Akkauntlarni ko'ring</b>\n"
         "📤 <b>O'z akkauntingizni joylang</b>\n"
-        "🔒 Har bir e'lon moderatsiyadan o'tadi.\n\n"
+        "⚡ E'lonlar avtomatik ravishda kanalga joylanadi.\n\n"
         "👇 <b>Bo'limni tanlang:</b>",
         reply_markup=menu(message.from_user)
     )
@@ -534,7 +534,6 @@ async def profile(message: Message):
         count = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=?", (message.from_user.id,)).fetchone()[0]
     with connect() as con:
         published = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=? AND status='published'", (message.from_user.id,)).fetchone()[0]
-        pending = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=? AND status='pending'", (message.from_user.id,)).fetchone()[0]
         rejected = con.execute("SELECT COUNT(*) FROM ads WHERE user_id=? AND status='rejected'", (message.from_user.id,)).fetchone()[0]
     username = f"@{message.from_user.username}" if message.from_user.username else "O'rnatilmagan"
     await message.answer(
@@ -543,33 +542,10 @@ async def profile(message: Message):
         f"🔗 Username: {username}\n\n"
         f"📦 Jami e'lonlar: <b>{count}</b>\n"
         f"🟢 Joylangan: {published}\n"
-        f"🟡 Ko'rib chiqilmoqda: {pending}\n"
+
         f"🔴 Rad etilgan: {rejected}\n\n"
         "💎 <b>MONICHA GAMING · PREMIUM MEMBER</b>"
     )
-
-
-@dp.message(Command("pending"))
-async def pending_ads(message: Message):
-    if not is_admin(message.from_user):
-        await message.answer("⛔ Bu bo'lim faqat adminlar uchun.")
-        return
-    with connect() as con:
-        ads = con.execute(
-            "SELECT * FROM ads WHERE status='pending' ORDER BY id ASC LIMIT 20"
-        ).fetchall()
-    if not ads:
-        await message.answer("✅ Hozircha moderatsiya kutilayotgan e'lon yo'q.")
-        return
-    await message.answer(f"🛡 <b>MODERATSIYA NAVBATI</b>\n📥 Kutilayotgan e'lonlar: <b>{len(ads)}</b>")
-    for ad in ads:
-        kb = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"approve:{ad['id']}"),
-            InlineKeyboardButton(text="❌ Rad etish", callback_data=f"reject:{ad['id']}")
-        ]])
-        await message.answer_photo(
-            ad["photo_id"], caption=caption(ad, moderation=True), reply_markup=kb
-        )
 
 
 @dp.message(Command("admin"))
@@ -579,14 +555,13 @@ async def admin_panel(message: Message):
         await message.answer("Admin huquqi mavjud emas.")
         return
     with connect() as con:
-        pending = con.execute("SELECT COUNT(*) FROM ads WHERE status='pending'").fetchone()[0]
         total = con.execute("SELECT COUNT(*) FROM ads").fetchone()[0]
     await message.answer(
         f"╭━━━━━━━━━━━━━━━━━━╮\n   ⚙️ <b>ADMIN CONTROL</b>\n╰━━━━━━━━━━━━━━━━━━╯\n\n"
-        f"🟡 Moderatsiya kutilmoqda: <b>{pending}</b>\n"
+
         f"📦 Jami e'lonlar: <b>{total}</b>\n\n"
         "Yangi e'lonlar ushbu akkauntga avtomatik yuboriladi.\n"
-        "📥 Navbatni ko'rish: /pending\n"
+
         "━━━━━━━━━━━━━━━━━━"
     )
 
