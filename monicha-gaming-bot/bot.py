@@ -105,7 +105,6 @@ def is_admin(user):
 def menu(user):
     rows = [
         [KeyboardButton(text="🎮 Marketplace"), KeyboardButton(text="📤 E'lon joylash")],
-        [KeyboardButton(text="🛒 Akkaunt olish")],
         [KeyboardButton(text="📚 Qoidalar"), KeyboardButton(text="👤 Kabinet")],
     ]
     if is_admin(user):
@@ -115,6 +114,19 @@ def menu(user):
         resize_keyboard=True,
         is_persistent=True,
         input_field_placeholder="Monicha Gaming — bo'limni tanlang"
+    )
+
+
+def posting_menu():
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="📤 Akkaunt sotish")],
+            [KeyboardButton(text="🛒 Akkaunt olish")],
+            [KeyboardButton(text="⬅️ Asosiy menyu")],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+        input_field_placeholder="Sotish yoki akkaunt qidirish"
     )
 
 
@@ -162,7 +174,7 @@ def caption(ad, moderation=False):
         + "🪙 <b>ARZON DONAT XIZMATI</b>\n👤 @wxetg\n\n"
         + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\n👤 @wxetg"
         + "</blockquote>\n"
-        + ("🛡 <i>Admin tekshiruvi uchun</i>\n" if moderation else "✅ <i>Admin tasdig'idan o'tgan</i>\n")
+        + ("🛡 <i>Admin tekshiruvi uchun</i>\n" if moderation else "📢 <b>E'lon joylash uchun:</b> @monicha_shopbot\n")
         + "✨ <b>MONICHA GAMING</b>"
     )
     available = max(0, 1024 - len(header) - len(footer) - len("</blockquote>"))
@@ -190,7 +202,7 @@ def buy_caption(item, moderation=False):
         + "🪙 <b>ARZON DONAT XIZMATI</b>\n👤 @wxetg\n\n"
         + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\n👤 @wxetg"
         + "</blockquote>\n"
-        + ("🛡 <i>Admin tekshiruvi uchun</i>\n" if moderation else "✅ <i>Admin tasdig'idan o'tgan</i>\n")
+        + ("🛡 <i>Admin tekshiruvi uchun</i>\n" if moderation else "📢 <b>E'lon joylash uchun:</b> @monicha_shopbot\n")
         + "✨ <b>MONICHA GAMING</b>"
     )
     available = max(0, 1024 - len(header) - len(footer) - len("</blockquote>"))
@@ -268,6 +280,22 @@ async def check_sub(call: CallbackQuery):
 
 
 @dp.message(F.text == "📤 E'lon joylash")
+async def open_posting_menu(message: Message, state: FSMContext):
+    await state.clear()
+    await message.answer(
+        "━━━━━━━━━━━━━━━━━━\n📤 <b>E'LON JOYLASH</b>\n━━━━━━━━━━━━━━━━━━\n\n"
+        "Kerakli xizmatni tanlang:",
+        reply_markup=posting_menu()
+    )
+
+
+@dp.message(F.text == "⬅️ Asosiy menyu")
+async def back_to_main_menu(message: Message, state: FSMContext):
+    await state.clear()
+    await message.answer("🏠 Asosiy menyu", reply_markup=menu(message.from_user))
+
+
+@dp.message(F.text == "📤 Akkaunt sotish")
 async def begin_ad(message: Message, state: FSMContext):
     if not await subscribed(message.from_user.id):
         await message.answer("Avval majburiy kanallarga obuna bo'ling.", reply_markup=sub_keyboard())
