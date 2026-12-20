@@ -417,6 +417,29 @@ async def profile(message: Message):
     )
 
 
+@dp.message(Command("pending"))
+async def pending_ads(message: Message):
+    if not is_admin(message.from_user):
+        await message.answer("⛔ Bu bo'lim faqat adminlar uchun.")
+        return
+    with connect() as con:
+        ads = con.execute(
+            "SELECT * FROM ads WHERE status='pending' ORDER BY id ASC LIMIT 20"
+        ).fetchall()
+    if not ads:
+        await message.answer("✅ Hozircha moderatsiya kutilayotgan e'lon yo'q.")
+        return
+    await message.answer(f"🛡 <b>MODERATSIYA NAVBATI</b>\n📥 Kutilayotgan e'lonlar: <b>{len(ads)}</b>")
+    for ad in ads:
+        kb = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"approve:{ad['id']}"),
+            InlineKeyboardButton(text="❌ Rad etish", callback_data=f"reject:{ad['id']}")
+        ]])
+        await message.answer_photo(
+            ad["photo_id"], caption=caption(ad, moderation=True), reply_markup=kb
+        )
+
+
 @dp.message(Command("admin"))
 @dp.message(F.text == "⚙️ Admin panel")
 async def admin_panel(message: Message):
@@ -431,6 +454,7 @@ async def admin_panel(message: Message):
         f"🟡 Moderatsiya kutilmoqda: <b>{pending}</b>\n"
         f"📦 Jami e'lonlar: <b>{total}</b>\n\n"
         "Yangi e'lonlar ushbu akkauntga avtomatik yuboriladi.\n"
+        "📥 Navbatni ko'rish: /pending\n"
         "━━━━━━━━━━━━━━━━━━"
     )
 
@@ -442,6 +466,7 @@ async def main():
         BotCommand(command="cancel", description="Joriy amalni bekor qilish"),
         BotCommand(command="myid", description="Telegram ID ni ko'rish"),
         BotCommand(command="admin", description="Admin panel"),
+        BotCommand(command="pending", description="Kutilayotgan e'lonlarni moderatsiya qilish"),
     ])
     print("MONICHA GAMING bot started")
     await dp.start_polling(bot)
