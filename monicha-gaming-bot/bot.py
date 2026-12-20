@@ -34,6 +34,14 @@ bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
 
 
+class BuyForm(StatesGroup):
+    photo = State()
+    title = State()
+    description = State()
+    budget = State()
+    contact = State()
+
+
 class AdForm(StatesGroup):
     photo = State()
     title = State()
@@ -72,6 +80,21 @@ def init_db():
         """)
         con.execute("CREATE INDEX IF NOT EXISTS idx_ads_status_id ON ads(status, id DESC)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_ads_user_status ON ads(user_id, status)")
+        con.execute("""
+        CREATE TABLE IF NOT EXISTS buy_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            username TEXT,
+            photo_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            budget TEXT NOT NULL,
+            contact TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL
+        )
+        """)
+        con.execute("CREATE INDEX IF NOT EXISTS idx_buy_status_id ON buy_requests(status, id DESC)")
 
 
 def is_admin(user):
@@ -82,6 +105,7 @@ def is_admin(user):
 def menu(user):
     rows = [
         [KeyboardButton(text="🎮 Marketplace"), KeyboardButton(text="📤 E'lon joylash")],
+        [KeyboardButton(text="🛒 Akkaunt olish")],
         [KeyboardButton(text="📚 Qoidalar"), KeyboardButton(text="👤 Kabinet")],
     ]
     if is_admin(user):
@@ -118,38 +142,58 @@ def sub_keyboard():
 
 
 def caption(ad, moderation=False):
-    # Telegram photo caption limit: 1024 characters. Escape user content for HTML.
     title = html.escape(str(ad["title"]))
     description = html.escape(str(ad["description"]))
     price = html.escape(str(ad["price"]))
     contact = html.escape(str(ad["contact"]))
-
     header = (
         ("🆕 <b>ADMIN MODERATSIYASI</b>\n\n" if moderation else "")
         + "⚡ <b>🎮 AKKAUNT SOTILADI</b>\n"
         + "━━━━━━━━━━━━━━━━━━━━\n"
         + f"🏷 <b>{title}</b>\n\n"
+        + "<blockquote>"
         + f"💸 <b>Narx:</b> {price} so'm\n"
         + f"📩 <b>Murojaat:</b> {contact}\n\n"
         + "📝 <b>Qo'shilgan ma'lumot:</b>\n"
     )
-    services = (
-        "\n\n━━━━━━━━━━━━━━━━━━━━\n"
-        + "🛡 <b>OLDI-SOTDI GARANT ADMIN</b>\n"
-        + "👤 @wxetg\n\n"
-        + "🪙 <b>ARZON DONAT XIZMATI</b>\n"
-        + "👤 @wxetg\n\n"
-        + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\n"
-        + "👤 @wxetg\n"
-        + "━━━━━━━━━━━━━━━━━━━━"
+    footer = (
+        "</blockquote>\n\n<blockquote>"
+        + "🛡 <b>OLDI-SOTDI GARANT ADMIN</b>\n👤 @wxetg\n\n"
+        + "🪙 <b>ARZON DONAT XIZMATI</b>\n👤 @wxetg\n\n"
+        + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\n👤 @wxetg"
+        + "</blockquote>\n"
+        + ("🛡 <i>Admin tekshiruvi uchun</i>\n" if moderation else "✅ <i>Admin tasdig'idan o'tgan</i>\n")
+        + "✨ <b>MONICHA GAMING</b>"
     )
-    status = (
-        "\n🛡 <i>Admin tekshiruvi uchun</i>"
-        if moderation else
-        "\n✅ <i>Admin tasdig'idan o'tgan</i>"
+    available = max(0, 1024 - len(header) - len(footer) - len("</blockquote>"))
+    if len(description) > available:
+        description = description[:max(0, available - 1)].rstrip() + "…"
+    return header + description + footer
+
+
+def buy_caption(item, moderation=False):
+    title = html.escape(str(item["title"]))
+    description = html.escape(str(item["description"]))
+    budget = html.escape(str(item["budget"]))
+    contact = html.escape(str(item["contact"]))
+    header = (
+        ("🆕 <b>ADMIN MODERATSIYASI</b>\n\n" if moderation else "")
+        + "🛒 <b>AKKAUNT SOTIB OLAMAN</b>\n━━━━━━━━━━━━━━━━━━━━\n"
+        + f"🎯 <b>Qidirilayotgan akkaunt:</b> {title}\n\n"
+        + "<blockquote>"
+        + f"💰 <b>Byudjet:</b> {budget}\n📩 <b>Murojaat:</b> {contact}\n\n"
+        + "📝 <b>Talablar:</b>\n"
     )
-    footer = services + status + "\n✨ <b>MONICHA GAMING</b>"
-    available = max(0, 1024 - len(header) - len(footer))
+    footer = (
+        "</blockquote>\n\n<blockquote>"
+        + "🛡 <b>OLDI-SOTDI GARANT ADMIN</b>\n👤 @wxetg\n\n"
+        + "🪙 <b>ARZON DONAT XIZMATI</b>\n👤 @wxetg\n\n"
+        + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\n👤 @wxetg"
+        + "</blockquote>\n"
+        + ("🛡 <i>Admin tekshiruvi uchun</i>\n" if moderation else "✅ <i>Admin tasdig'idan o'tgan</i>\n")
+        + "✨ <b>MONICHA GAMING</b>"
+    )
+    available = max(0, 1024 - len(header) - len(footer) - len("</blockquote>"))
     if len(description) > available:
         description = description[:max(0, available - 1)].rstrip() + "…"
     return header + description + footer
@@ -381,6 +425,144 @@ async def show_ads(message: Message):
         return
     for ad in ads:
         await message.answer_photo(ad["photo_id"], caption=caption(ad), reply_markup=listing_keyboard(ad))
+
+
+
+@dp.message(F.text == "🛒 Akkaunt olish")
+async def begin_buy(message: Message, state: FSMContext):
+    if not await subscribed(message.from_user.id):
+        await message.answer("Avval majburiy kanallarga obuna bo'ling.", reply_markup=sub_keyboard())
+        return
+    await state.set_state(BuyForm.photo)
+    await message.answer("━━━━━━━━━━━━━━━━━━\n🛒 <b>AKKAUNT QIDIRUV</b>\n━━━━━━━━━━━━━━━━━━\n\n1/5 — <b>Namuna rasmi</b>\nKerakli akkauntga o'xshash rasm yuboring. Maxfiy ma'lumot yubormang.\nBekor qilish: /cancel")
+
+
+@dp.message(BuyForm.photo, F.photo)
+async def buy_save_photo(message: Message, state: FSMContext):
+    await state.update_data(buy_photo_id=message.photo[-1].file_id)
+    await state.set_state(BuyForm.title)
+    await message.answer("🧩 <b>2 / 5 · QANDAY AKKAUNT?</b>\nKerakli akkaunt nomi yoki asosiy talabni yozing.")
+
+
+@dp.message(BuyForm.photo)
+async def buy_photo_hint(message: Message):
+    await message.answer("📸 Iltimos, namuna rasmini foto sifatida yuboring.")
+
+
+@dp.message(BuyForm.title)
+async def buy_save_title(message: Message, state: FSMContext):
+    title = (message.text or "").strip()
+    if not title:
+        await message.answer("⚠️ Talab nomi bo'sh bo'lmasin.")
+        return
+    await state.update_data(buy_title=title[:120])
+    await state.set_state(BuyForm.description)
+    await message.answer("📝 <b>3 / 5 · QO'SHIMCHA TALABLAR</b>\nKerakli futbolchilar, reyting va boshqa shartlarni yozing.")
+
+
+@dp.message(BuyForm.description)
+async def buy_save_description(message: Message, state: FSMContext):
+    description = (message.text or "").strip()
+    if not description:
+        await message.answer("⚠️ Talablarni yozing.")
+        return
+    await state.update_data(buy_description=description[:1200])
+    await state.set_state(BuyForm.budget)
+    await message.answer("💰 <b>4 / 5 · BYUDJET</b>\nMaksimal byudjetni so'mda kiriting. Masalan: <code>500000</code>")
+
+
+@dp.message(BuyForm.budget)
+async def buy_save_budget(message: Message, state: FSMContext):
+    raw = (message.text or "").replace(" ", "").replace(",", "")
+    if not raw.isdigit() or int(raw) <= 0:
+        await message.answer("⚠️ Byudjet musbat raqam bo'lishi kerak. Masalan: <code>500000</code>")
+        return
+    await state.update_data(buy_budget=f"{int(raw):,}".replace(",", " "))
+    await state.set_state(BuyForm.contact)
+    await message.answer("📩 <b>5 / 5 · ALOQA</b>\nUsername kiriting. Masalan: <code>@username</code>")
+
+
+@dp.message(BuyForm.contact)
+async def buy_save_contact(message: Message, state: FSMContext):
+    contact = (message.text or "").strip()
+    if not re.fullmatch(r"@[A-Za-z0-9_]{5,32}", contact):
+        await message.answer("⚠️ Username noto'g'ri. Masalan: <code>@username</code>")
+        return
+    data = await state.get_data()
+    user = message.from_user
+    with connect() as con:
+        cur = con.execute(
+            """INSERT INTO buy_requests(user_id, username, photo_id, title, description, budget, contact, created_at)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            (user.id, user.username, data["buy_photo_id"], data["buy_title"],
+             data["buy_description"], data["buy_budget"], contact, datetime.now(timezone.utc).isoformat())
+        )
+        request_id = cur.lastrowid
+        admins = con.execute("SELECT user_id FROM admin_users").fetchall()
+    await state.clear()
+    await message.answer(f"✅ <b>Akkaunt qidiruv so'rovingiz qabul qilindi!</b>\n🆔 <code>#{request_id}</code>\n🛡 Admin tekshiruvidan so'ng kanalga joylanadi.", reply_markup=menu(user))
+    with connect() as con:
+        item = con.execute("SELECT * FROM buy_requests WHERE id=?", (request_id,)).fetchone()
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"buyapprove:{request_id}"),
+        InlineKeyboardButton(text="❌ Rad etish", callback_data=f"buyreject:{request_id}")
+    ]])
+    sent = set()
+    for admin_id in ADMIN_IDS | {row["user_id"] for row in admins}:
+        try:
+            await bot.send_photo(admin_id, item["photo_id"], caption=buy_caption(item, moderation=True), reply_markup=kb)
+            sent.add(admin_id)
+        except Exception:
+            pass
+    if not sent:
+        await message.answer("⚠️ Admin xabarnomasi yuborilmadi. Admin botni /start qilganini tekshiring.")
+
+
+@dp.callback_query(F.data.startswith("buyapprove:"))
+async def buy_approve(call: CallbackQuery):
+    if not is_admin(call.from_user):
+        await call.answer("Admin huquqi kerak.", show_alert=True)
+        return
+    request_id = int(call.data.split(":")[1])
+    with connect() as con:
+        item = con.execute("SELECT * FROM buy_requests WHERE id=?", (request_id,)).fetchone()
+        if not item or item["status"] != "pending":
+            await call.answer("So'rov topilmadi yoki avval ko'rib chiqilgan.", show_alert=True)
+            return
+    sent = []
+    for channel in PUBLISH_CHANNELS:
+        try:
+            await bot.send_photo(channel, item["photo_id"], caption=buy_caption(item), reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="📩 Xaridor bilan bog'lanish", url=f"https://t.me/{item['contact'].lstrip('@')}")
+            ]]))
+            sent.append(channel)
+        except Exception:
+            pass
+    if not sent:
+        await call.answer("Kanalga joylash amalga oshmadi. Bot huquqlarini tekshiring.", show_alert=True)
+        return
+    with connect() as con:
+        con.execute("UPDATE buy_requests SET status='published' WHERE id=?", (request_id,))
+    await bot.send_message(item["user_id"], f"🎉 Akkaunt qidiruv so'rovingiz #{request_id} kanalga joylandi.")
+    await call.message.edit_caption((call.message.caption or "") + "\n\n✅ TASDIQLANDI")
+    await call.answer("So'rov tasdiqlandi.")
+
+
+@dp.callback_query(F.data.startswith("buyreject:"))
+async def buy_reject(call: CallbackQuery):
+    if not is_admin(call.from_user):
+        await call.answer("Admin huquqi kerak.", show_alert=True)
+        return
+    request_id = int(call.data.split(":")[1])
+    with connect() as con:
+        item = con.execute("SELECT * FROM buy_requests WHERE id=?", (request_id,)).fetchone()
+        if not item or item["status"] != "pending":
+            await call.answer("So'rov topilmadi yoki avval ko'rib chiqilgan.", show_alert=True)
+            return
+        con.execute("UPDATE buy_requests SET status='rejected' WHERE id=?", (request_id,))
+    await call.message.edit_caption((call.message.caption or "") + "\n\n❌ RAD ETILDI")
+    await bot.send_message(item["user_id"], f"❌ Akkaunt qidiruv so'rovingiz #{request_id} rad etildi.")
+    await call.answer("So'rov rad etildi.")
 
 
 @dp.message(F.text == "📚 Qoidalar")
