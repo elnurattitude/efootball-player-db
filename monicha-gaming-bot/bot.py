@@ -113,21 +113,40 @@ def sub_keyboard():
     return kb.as_markup()
 
 
-def caption(ad):
-    return (
-        "╭━━━━━━━━━━━━━━━━━━╮\n"
-        "      🎮 <b>MONICHA GAMING</b>\n"
-        "       <i>PREMIUM MARKETPLACE</i>\n"
-        "╰━━━━━━━━━━━━━━━━━━╯\n\n"
-        f"🏷 <b>{ad['title']}</b>\n\n"
-        f"📋 {ad['description']}\n\n"
-        "┌ 💎 <b>NARX</b>\n"
-        f"└ 💰 <b>{ad['price']} so'm</b>\n\n"
-        f"👤 Sotuvchi: <b>{ad['contact']}</b>\n"
-        f"🆔 E'lon: <code>#{ad['id']}</code>\n\n"
-        "🛡 <i>Monicha Gaming moderatsiyasidan o'tgan</i>\n"
-        "✨ <b>ISHONCHLI SAVDO — MONICHA GAMING</b>"
+def caption(ad, moderation=False):
+    title = html.escape(str(ad["title"]))
+    description = html.escape(str(ad["description"]))
+    price = html.escape(str(ad["price"]))
+    contact = html.escape(str(ad["contact"]))
+    status_line = (
+        "🛡 <b>ADMIN TEKSHIRUVI</b> · Yangi e'lon"
+        if moderation else
+        "✅ <i>Moderatsiyadan o'tgan e'lon</i>"
     )
+    header = (
+        ("🆕 <b>YANGI E'LON · MODERATSIYA</b>\\n" if moderation else "")
+        + "┏━━━━━━━━━━━━━━━━━━━━┓\\n"
+        + "      🎮 <b>MONICHA GAMING</b>\\n"
+        + "       <i>ACCOUNT MARKET</i>\\n"
+        + "┗━━━━━━━━━━━━━━━━━━━━┛\\n\\n"
+        + f"🏷 <b>{title}</b>\\n"
+        + "━━━━━━━━━━━━━━━━━━━━\\n"
+    )
+    footer = (
+        "\\n\\n━━━━━━━━━━━━━━━━━━━━\\n"
+        + f"💰 <b>{price} so'm</b>\\n"
+        + "━━━━━━━━━━━━━━━━━━━━\\n"
+        + f"👤 <b>Sotuvchi:</b> {contact}\\n"
+        + f"🆔 <b>ID:</b> <code>#{ad['id']}</code>\\n\\n"
+        + f"{status_line}\\n"
+        + "✨ <b>MONICHA GAMING</b> · Ishonchli savdo"
+    )
+    # Keep the complete HTML caption within Telegram's 1024-character limit.
+    description_prefix = "\\n📝 <b>MA'LUMOT</b>\\n"
+    available = max(0, 1024 - len(header) - len(description_prefix) - len(footer))
+    if len(description) > available:
+        description = description[:max(0, available - 1)].rstrip() + "…"
+    return header + description_prefix + description + footer
 
 
 def listing_keyboard(ad):
@@ -278,7 +297,7 @@ async def save_contact(message: Message, state: FSMContext):
         InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"approve:{ad_id}"),
         InlineKeyboardButton(text="❌ Rad etish", callback_data=f"reject:{ad_id}")
     ]])
-    review_caption = "🆕 <b>Yangi e'lon — moderatsiya</b>\n\n" + caption(ad)
+    review_caption = caption(ad, moderation=True)
     sent_to = set()
     for admin_id in ADMIN_IDS | {row["user_id"] for row in admins}:
         try:
