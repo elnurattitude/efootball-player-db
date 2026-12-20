@@ -123,36 +123,36 @@ def caption(ad, moderation=False):
     description = html.escape(str(ad["description"]))
     price = html.escape(str(ad["price"]))
     contact = html.escape(str(ad["contact"]))
-    moderation_line = (
-        "\\n🛡 <b>ADMIN TEKSHIRUVI</b> · Yangi e'lon"
-        if moderation else
-        "\\n✅ <i>Admin tasdig'idan o'tgan</i>"
-    )
+
     header = (
-        ("🆕 <b>MODERATSIYA UCHUN</b>\\n\\n" if moderation else "")
-        + "⚡ <b>🎮 AKKAUNT SOTILADI</b>\\n"
-        + "━━━━━━━━━━━━━━━━━━━━\\n"
-        + f"🏷 <b>{title}</b>\\n\\n"
-        + f"💸 <b>Narx:</b> {price} so'm\\n"
-        + f"📩 <b>Murojaat:</b> {contact}\\n\\n"
-        + "📝 <b>Qo'shilgan ma'lumot:</b>\\n"
+        ("🆕 <b>ADMIN MODERATSIYASI</b>\n\n" if moderation else "")
+        + "⚡ <b>🎮 AKKAUNT SOTILADI</b>\n"
+        + "━━━━━━━━━━━━━━━━━━━━\n"
+        + f"🏷 <b>{title}</b>\n\n"
+        + f"💸 <b>Narx:</b> {price} so'm\n"
+        + f"📩 <b>Murojaat:</b> {contact}\n\n"
+        + "📝 <b>Qo'shilgan ma'lumot:</b>\n"
     )
     services = (
-        "\\n\\n━━━━━━━━━━━━━━━━━━━━\\n"
-        + "🛡 <b>OLDI-SOTDI GARANT ADMIN</b>\\n"
-        + "👤 @wxetg\\n\\n"
-        + "🪙 <b>ARZON DONAT XIZMATI</b>\\n"
-        + "👤 @wxetg\\n\\n"
-        + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\\n"
-        + "👤 @wxetg\\n"
+        "\n\n━━━━━━━━━━━━━━━━━━━━\n"
+        + "🛡 <b>OLDI-SOTDI GARANT ADMIN</b>\n"
+        + "👤 @wxetg\n\n"
+        + "🪙 <b>ARZON DONAT XIZMATI</b>\n"
+        + "👤 @wxetg\n\n"
+        + "🚀 <b>AKKAUNT KUCHAYTIRISH</b>\n"
+        + "👤 @wxetg\n"
         + "━━━━━━━━━━━━━━━━━━━━"
-        + moderation_line
-        + "\\n✨ <b>MONICHA GAMING</b>"
     )
-    available = max(0, 1024 - len(header) - len(services))
+    status = (
+        "\n🛡 <i>Admin tekshiruvi uchun</i>"
+        if moderation else
+        "\n✅ <i>Admin tasdig'idan o'tgan</i>"
+    )
+    footer = services + status + "\n✨ <b>MONICHA GAMING</b>"
+    available = max(0, 1024 - len(header) - len(footer))
     if len(description) > available:
         description = description[:max(0, available - 1)].rstrip() + "…"
-    return header + description + services
+    return header + description + footer
 
 def listing_keyboard(ad):
     username = ad["contact"].strip().lstrip("@")
